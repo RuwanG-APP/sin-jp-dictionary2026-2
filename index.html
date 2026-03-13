@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <link rel="manifest" href="manifest.json">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>JP Dictionary Pro - Stable Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="data.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans Sinhala', sans-serif; overflow: hidden; background: linear-gradient(rgba(0, 35, 102, 0.85), rgba(0, 35, 102, 0.95)), url('https://images.unsplash.com/photo-1528164344705-47542687990d?auto=format&fit=crop&w=1350&q=80'); background-size: cover; background-position: center; }
+        .theme-blue { background-color: #002366; } .theme-gold { background-color: #FFD200; } 
+        
+        #splash-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: #8D5544; z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.8s ease-out; }
+        
+        /* 3. Progress Bar Styling */
+        .progress-container { width: 200px; height: 4px; background: rgba(255,255,255,0.2); border-radius: 10px; margin-top: 20px; overflow: hidden; }
+        #progress-fill { width: 0%; height: 100%; background: #FFD200; transition: width 2.5s linear; }
+
+        @keyframes floating { 0% { transform: translateY(0px) rotate(10deg); } 50% { transform: translateY(10px) rotate(15deg); } 100% { transform: translateY(0px) rotate(10deg); } }
+        .float-anim { animation: floating 5s ease-in-out infinite; }
+        
+        .glass-card { background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 35px; }
+        
+        /* උස වෙනස් කළා කැටගරි වලට ඉඩ දෙන්න */
+        #results { height: calc(100vh - 440px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        
+        /* 2. Category Grid - මීට වඩා ලස්සනට පේළි 2කට එන ලෙස */
+        .category-grid { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 500px; margin: 0 auto; }
+        
+        .cat-chip { transition: all 0.2s; cursor: pointer; text-align: center; border-radius: 12px; }
+        .cat-chip.active { background-color: #FFD200; color: #002366; font-weight: 900; transform: scale(1.05); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="flex flex-col h-screen">
+
+    <div id="splash-screen">
+        <img src="COVER-1.jpg" onerror="this.src='cover-1.jpg'" alt="Book Cover" class="w-60 h-auto shadow-2xl rounded-lg animate-pulse">
+        <div class="progress-container"><div id="progress-fill"></div></div>
+        <div class="mt-4 text-white text-center"><h2 class="text-xl font-black tracking-widest uppercase italic">Ruwan Gamarala PRO</h2></div>
+    </div>
+
+    <div class="theme-blue text-white pt-6 pb-6 px-6 shadow-2xl z-50 rounded-b-[40px] shrink-0 border-b-4 border-[#FFD200] relative overflow-hidden">
+        <div class="absolute left-[-10px] top-4 text-7xl font-black opacity-10 float-anim select-none pointer-events-none text-white">අ</div>
+        <div class="absolute right-[-10px] top-10 text-8xl font-black opacity-10 float-anim select-none pointer-events-none text-white" style="animation-delay: 2.5s;">あ</div>
+
+        <div class="max-w-md mx-auto flex items-center gap-4 relative z-10">
+            <div class="w-16 h-16 shrink-0 bg-white p-1 rounded-2xl shadow-lg rotate-3 overflow-hidden border-2 border-[#FFD200]">
+                <img src="logo.png" alt="Logo" class="w-full h-full object-contain">
+            </div>
+            <div class="flex-grow"><h1 class="text-2xl font-black tracking-tighter leading-none uppercase">JP Dictionary Pro</h1></div>
+        </div>
+
+        <div class="max-w-md mx-auto mt-4 relative group z-10">
+            <input type="text" id="searchInput" placeholder="Search words..." class="w-full p-4 pl-12 rounded-2xl text-black shadow-2xl outline-none focus:ring-4 focus:ring-[#FFD200] text-lg font-medium">
+            <span class="absolute left-4 top-4 text-blue-900 opacity-50">🔍</span>
+        </div>
+    </div>
+
+    <div class="shrink-0 z-50 py-3 px-2 bg-blue-900/10 backdrop-blur-sm overflow-y-auto max-h-[140px] no-scrollbar">
+        <div id="cat-container" class="category-grid"></div>
+    </div>
+
+    <div class="max-w-md mx-auto -mt-2 z-50 shrink-0 px-6">
+        <div class="theme-gold p-2 rounded-2xl shadow-xl flex justify-between items-center px-6 border-2 border-white">
+            <span id="wordCount" class="text-blue-900 font-black text-xl mx-auto uppercase">0 Words Found</span>
+        </div>
+    </div>
+
+    <div id="results" class="p-4 space-y-4 max-w-2xl mx-auto w-full mt-2 flex-grow"></div>
+
+    <div class="bg-white/95 backdrop-blur-md border-t-2 border-[#FFD200] py-4 px-2 shadow-2xl shrink-0 z-50">
+        <div class="text-center"><p class="text-blue-900 font-black text-sm tracking-wide">රුවන් ගමරාළලාගේ ඩිජිටල් සංස්කරණයකි</p></div>
+    </div>
+
+    <script>
+        const resultsDiv = document.getElementById('results');
+        const searchInput = document.getElementById('searchInput');
+        const wordCount = document.getElementById('wordCount');
+
+        let currentCategory = 0;
+
+        function renderCategories() {
+            const container = document.getElementById('cat-container');
+            container.innerHTML = categories.map(cat => `
+                <div onclick="filterByCategory(${cat.id})" 
+                     class="cat-chip px-3 py-1.5 border border-white/20 bg-blue-900/60 text-white text-[10px] font-bold ${currentCategory === cat.id ? 'active' : ''}">
+                    ${cat.name}
+                </div>`).join('');
+        }
+
+        window.addEventListener('load', () => {
+            renderCategories();
+            updateList();
+            document.getElementById('progress-fill').style.width = '100%';
+            setTimeout(() => {
+                const splash = document.getElementById('splash-screen');
+                splash.style.opacity = '0';
+                setTimeout(() => { splash.style.display = 'none'; }, 800);
+            }, 2600);
+        });
+
+        // සර්ච් කරනකොට ඉබේම Category එක "සියල්ල" වෙන්න සෙට් කළා (Confusion එක නැති කරන්න)
+        searchInput.addEventListener('input', () => {
+            if (searchInput.value.trim() !== "" && currentCategory !== 0) {
+                currentCategory = 0;
+                renderCategories();
+            }
+            updateList();
+        });
+
+        function filterByCategory(id) {
+            currentCategory = id;
+            renderCategories();
+            updateList();
+            if ("vibrate" in navigator) navigator.vibrate(30);
+            // 1. Voice unlock for iOS/Android
+            speak(""); 
+        }
+
+        // 1. Voice Engine Fix
+        function speak(text) {
+            if ("vibrate" in navigator) navigator.vibrate(45);
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'ja-JP'; u.rate = 0.85; u.volume = 1.0;
+                window.speechSynthesis.speak(u);
+            }
+        }
+
+        function updateList() {
+            const term = searchInput.value.toLowerCase().trim();
+            const filtered = vocabulary.filter(w => {
+                const ms = w.eng.toLowerCase().includes(term) || w.sin.includes(term) || w.jpn.includes(term) || w.rom.toLowerCase().includes(term);
+                return ms && (currentCategory === 0 || w.cat === currentCategory);
+            });
+            displayWords(filtered);
+        }
+
+        function displayWords(words) {
+            wordCount.innerText = words.length + " Words Found";
+            if (words.length === 0) {
+                resultsDiv.innerHTML = `<div class="text-center py-20 text-white font-bold opacity-50">සමාවන්න, කිසිවක් හමු නොවීය.</div>`;
+                return;
+            }
+            resultsDiv.innerHTML = words.map(word => `
+                <div onclick="speak('${word.jpn}')" class="glass-card p-6 shadow-lg hover:shadow-2xl transition-all cursor-pointer active:scale-95">
+                    <div class="flex justify-between items-start">
+                        <div class="space-y-1">
+                            <span class="text-[10px] font-black text-blue-700 uppercase tracking-widest">${word.eng}</span>
+                            <h2 class="text-2xl font-black text-gray-800 leading-tight">${word.sin}</h2>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-3xl font-black text-blue-900">${word.jpn}</div>
+                            <div class="text-[9px] text-gray-400 font-bold mt-1 uppercase italic tracking-widest">Listen 🔊</div>
+                        </div>
+                    </div>
+                    <div class="mt-4 flex gap-2">
+                        <span class="bg-blue-50 text-blue-700 px-4 py-1.5 rounded-xl text-xs font-black border border-blue-100">${word.rom}</span>
+                        <span class="bg-yellow-50 text-yellow-700 px-4 py-1.5 rounded-xl text-xs font-black border border-yellow-200">${word.prn}</span>
+                    </div>
+                </div>`).join('');
+        }
+
+        if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
+    </script>
+</body>
+</html>
